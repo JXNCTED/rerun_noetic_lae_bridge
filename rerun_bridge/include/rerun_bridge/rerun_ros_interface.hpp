@@ -9,6 +9,7 @@
 #include <sensor_msgs/CameraInfo.h>
 #include <sensor_msgs/Image.h>
 #include <sensor_msgs/Imu.h>
+#include <sensor_msgs/PointCloud2.h>
 #include <tf2_msgs/TFMessage.h>
 
 #include <rerun.hpp>
@@ -47,4 +48,9 @@ void log_tf_message(
 void log_transform(
     const rerun::RecordingStream& rec, const std::string& entity_path,
     const geometry_msgs::TransformStamped& msg
+);
+
+void log_point_cloud2(
+    const rerun::RecordingStream& rec, const std::string& entity_path,
+    const sensor_msgs::PointCloud2::ConstPtr& msg
 );

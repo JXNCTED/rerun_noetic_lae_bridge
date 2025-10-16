@@ -204,6 +204,10 @@ void RerunLoggerNode::_create_subscribers() {
             _topic_to_subscriber[topic_info.name] = _create_odometry_subscriber(topic_info.name);
         } else if (topic_info.datatype == "sensor_msgs/CameraInfo") {
             _topic_to_subscriber[topic_info.name] = _create_camera_info_subscriber(topic_info.name);
+        } else if (topic_info.datatype == "sensor_msgs/PointCloud2") {
+            _topic_to_subscriber[topic_info.name] = _create_point_cloud2_subscriber(topic_info.name);
+        } else {
+            ROS_WARN("Skipping topic %s of type %s", topic_info.name.c_str(), topic_info.datatype.c_str());
         }
     }
 }
@@ -323,6 +327,16 @@ ros::Subscriber RerunLoggerNode::_create_camera_info_subscriber(const std::strin
         100,
         [&, entity_path](const sensor_msgs::CameraInfo::ConstPtr& msg) {
             log_camera_info(_rec, entity_path, msg);
+        }
+    );
+}
+
+ros::Subscriber RerunLoggerNode::_create_point_cloud2_subscriber(const std::string& topic) {
+    std::string entity_path = _resolve_entity_path(topic);
+
+    return _nh.subscribe<sensor_msgs::PointCloud2>(
+        topic, 100, [&, entity_path](const sensor_msgs::PointCloud2::ConstPtr& msg) {
+            log_point_cloud2(_rec, entity_path, msg);
         }
     );
 }

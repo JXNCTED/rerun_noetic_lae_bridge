@@ -28,14 +28,14 @@ void log_image(
         cv::Mat img = cv_bridge::toCvCopy(msg)->image;
         rec.log(
             entity_path,
-            rerun::DepthImage({img.rows, img.cols}, rerun::TensorBuffer::u16(img)).with_meter(1000)
+            rerun::DepthImage({static_cast<size_t>(img.rows), static_cast<size_t>(img.cols)}, rerun::TensorBuffer::u16(img)).with_meter(1000)
         );
     } else if (msg->encoding == "32FC1") {
         // NOTE this has not been tested
         cv::Mat img = cv_bridge::toCvCopy(msg)->image;
         rec.log(
             entity_path,
-            rerun::DepthImage({img.rows, img.cols}, rerun::TensorBuffer::f32(img)).with_meter(1.0)
+            rerun::DepthImage({static_cast<size_t>(img.rows), static_cast<size_t>(img.cols)}, rerun::TensorBuffer::f32(img)).with_meter(1.0)
         );
     } else {
         cv::Mat img = cv_bridge::toCvCopy(msg, "rgb8")->image;
@@ -180,4 +180,86 @@ void log_transform(
             )
         )
     );
+}
+
+void log_point_cloud2(
+    const rerun::RecordingStream& rec, const std::string& entity_path,
+    const sensor_msgs::PointCloud2::ConstPtr& msg
+) {
+    rec.set_time_seconds("timestamp", msg->header.stamp.toSec());
+
+    size_t x_offset, y_offset, z_offset, rgb_offset;
+    bool has_x{false}, has_y{false}, has_z{false}, has_rgb{false};
+
+    for (const auto& field : msg->fields) {
+        if (field.name == "x") {
+            x_offset = field.offset;
+            if (field.datatype != sensor_msgs::PointField::FLOAT32) {
+                rec.log(entity_path, rerun::TextLog("Only FLOAT32 x field supported"));
+                return;
+            }
+            has_x = true;
+        } else if (field.name == "y") {
+            y_offset = field.offset;
+            if (field.datatype != sensor_msgs::PointField::FLOAT32) {
+                rec.log(entity_path, rerun::TextLog("Only FLOAT32 y field supported"));
+                return;
+            }
+            has_y = true;
+        } else if (field.name == "z") {
+            z_offset = field.offset;
+            if (field.datatype != sensor_msgs::PointField::FLOAT32) {
+                rec.log(entity_path, rerun::TextLog("Only FLOAT32 z field supported"));
+                return;
+            }
+            has_z = true;
+        } else if (field.name == "rgb") {
+            if (field.datatype == sensor_msgs::PointField::UINT32 ||
+                field.datatype == sensor_msgs::PointField::FLOAT32) {
+                has_rgb = true;
+                rgb_offset = field.offset;
+            } else {
+                rec.log(entity_path, rerun::TextLog("Only UINT32 and FLOAT32 rgb field supported"));
+                continue;
+            }
+        }
+    }
+
+    if (!has_x || !has_y || !has_z) {
+        rec.log(
+            entity_path,
+            rerun::TextLog("Currently only PointCloud2 messages with x, y, z fields are supported")
+        );
+        return;
+    }
+
+    std::vector<rerun::Position3D> points(msg->width * msg->height);
+    std::vector<rerun::Radius> radii(msg->width * msg->height);
+    std::vector<rerun::Color> colors;
+
+    if (has_rgb) {
+        rerun::TextLog("DEBUG: has_rgb");
+        colors.reserve(msg->width * msg->height);
+    }
+
+    for (size_t i = 0; i < msg->height; ++i) {
+        for (size_t j = 0; j < msg->width; ++j) {
+            auto point_offset = i * msg->row_step + j * msg->point_step;
+            rerun::Position3D position;
+            // TODO(leo) if xyz are consecutive fields we can do this in a single memcpy
+            std::memcpy(&position.xyz.xyz[0], &msg->data[point_offset + x_offset], sizeof(float));
+            std::memcpy(&position.xyz.xyz[1], &msg->data[point_offset + y_offset], sizeof(float));
+            std::memcpy(&position.xyz.xyz[2], &msg->data[point_offset + z_offset], sizeof(float));
+            if (has_rgb) {
+                uint8_t bgra[4];
+                std::memcpy(&bgra, &msg->data[point_offset + rgb_offset], sizeof(uint32_t));
+                colors.emplace_back(rerun::Color(bgra[2], bgra[1], bgra[0]));
+            }
+            points[i * msg->width + j] = position;
+            radii[i * msg->width + j] = rerun::Radius(0.1);
+        }
+    }
+
+    rec.log(entity_path, rerun::Points3D(points).with_colors(colors).with_radii(radii));
+
 }

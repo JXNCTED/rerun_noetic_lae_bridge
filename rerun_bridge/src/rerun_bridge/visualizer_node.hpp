@@ -43,4 +43,5 @@ class RerunLoggerNode {
     ros::Subscriber _create_tf_message_subscriber(const std::string& topic);
     ros::Subscriber _create_odometry_subscriber(const std::string& topic);
     ros::Subscriber _create_camera_info_subscriber(const std::string& topic);
+    ros::Subscriber _create_point_cloud2_subscriber(const std::string& topic);
 };

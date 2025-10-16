@@ -1,0 +1,11 @@
+topic_to_entity_path:
+  /cloud_registered: /cloud_registered
+  /lidar_slam/odom: /lidar_slam/odom
+  /cloud_pcd: /cloud_pcd
+  
+
+tf:
+  update_rate: 30.0
+  tree:
+    world:
+      base_link: {}
